@@ -1,0 +1,203 @@
+openapi: 3.1.0
+info:
+  title: Nexus MVP API
+  version: 0.1.0
+  description: REST façade for the Nexus encrypted messaging MVP foundation.
+servers:
+  - url: http://localhost:8080
+paths:
+  /health:
+    get:
+      summary: Health check
+      responses:
+        "200":
+          description: Service status
+  /auth/otp/request:
+    post:
+      summary: Request an SMS OTP for an E.164 phone number
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [phone_number]
+              properties:
+                phone_number:
+                  type: string
+                  example: "+15551234567"
+      responses:
+        "202":
+          description: OTP challenge accepted
+  /auth/otp/verify:
+    post:
+      summary: Verify OTP and create a session/device
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [phone_number, code]
+              properties:
+                phone_number:
+                  type: string
+                code:
+                  type: string
+                platform:
+                  type: string
+                  enum: [IOS, ANDROID, WEB, DESKTOP]
+      responses:
+        "200":
+          description: Authenticated user, device, and tokens
+  /chats:
+    post:
+      summary: Create a chat
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                chat_type:
+                  type: string
+                  enum: [direct, group, broadcast]
+                name:
+                  type: string
+                created_by:
+                  type: string
+                is_locked:
+                  type: boolean
+      responses:
+        "201":
+          description: Created chat
+  /messages:
+    post:
+      summary: Store an encrypted message envelope
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [chat_id, sender_id, encrypted_body]
+              properties:
+                chat_id:
+                  type: string
+                sender_id:
+                  type: string
+                message_type:
+                  type: string
+                  example: text
+                encrypted_body:
+                  type: string
+                  description: Signal-encrypted ciphertext encoded by the client.
+                reply_to_id:
+                  type: string
+                media_id:
+                  type: string
+                disappearing_timer_seconds:
+                  type: integer
+      responses:
+        "201":
+          description: Stored message envelope
+  /messages/{message_id}/status:
+    patch:
+      summary: Update delivery/read status
+      parameters:
+        - in: path
+          name: message_id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status:
+                  type: string
+                  enum: [SENT, DELIVERED, READ, FAILED]
+      responses:
+        "200":
+          description: Updated message
+  /chats/{chat_id}/messages:
+    get:
+      summary: List messages for a chat
+      parameters:
+        - in: path
+          name: chat_id
+          required: true
+          schema:
+            type: string
+        - in: query
+          name: limit
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Message page
+  /media/upload-url:
+    post:
+      summary: Create a signed encrypted-media upload URL
+      responses:
+        "201":
+          description: Upload URL details
+  /media/confirm-upload:
+    post:
+      summary: Confirm encrypted media upload completion
+      responses:
+        "200":
+          description: Processing status
+  /users/{user_id}/profile:
+    get:
+      summary: Fetch a privacy-filtered profile
+      parameters:
+        - in: path
+          name: user_id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: User profile
+  /users/me/profile:
+    put:
+      summary: Update own profile
+      parameters:
+        - in: header
+          name: X-User-ID
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Profile updated
+  /users/sync-contacts:
+    post:
+      summary: Match SHA-256 phone hashes to Nexus users
+      responses:
+        "200":
+          description: Registered contacts
+  /keys/{user_id}/prekey-bundle:
+    get:
+      summary: Fetch a Signal prekey bundle
+      parameters:
+        - in: path
+          name: user_id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Identity key, signed prekey, and one-time prekey
+  /vault/unlock:
+    post:
+      summary: Unlock Super-Lock chats using the vault secret
+      responses:
+        "200":
+          description: Locked chat list
